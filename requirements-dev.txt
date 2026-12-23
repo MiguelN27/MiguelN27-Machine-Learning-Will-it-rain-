@@ -1,0 +1,8 @@
+# Everything for local work: the app packages + notebooks and charts.
+# Install with: pip install -r requirements-dev.txt
+-r requirements.txt
+ipykernel>=6.29
+nbconvert>=7.16
+matplotlib>=3.8
+seaborn>=0.13
+scipy>=1.13

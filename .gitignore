@@ -1,3 +1,15 @@
+# Python
 __pycache__
+.venv/
+.ipynb_checkpoints/
+
+# Secrets (none in the MVP, kept as a safety net)
 .env
+
+# Data that can be rebuilt by the scripts (too big for Git)
+data/raw/*.csv
+data/*.db
+
+# Tools and OS
 .learn
+.DS_Store

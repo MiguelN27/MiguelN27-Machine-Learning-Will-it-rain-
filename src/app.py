@@ -1,4 +1,1 @@
-from utils import db_connect
-engine = db_connect()
-
-# your code here
+# Weathery: Forecast page. Built in P1-S7 (see contexts/PLAN-weathery.md).
