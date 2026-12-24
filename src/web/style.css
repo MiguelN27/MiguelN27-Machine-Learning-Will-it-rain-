@@ -12,6 +12,8 @@
   --wy-raised-2: #26404F;
   --wy-text: #EEF3F6;
   --wy-muted: #A9B7C1;
+  --wy-water: #2F7FD1;        /* the gauge water; on the ground, today's main reasons */
+  --wy-bar: #6B8190;          /* the other signal bars and the "normal day" marker */
   --wy-edge: max(24px, calc((100vw - 1240px) / 2));
   color-scheme: dark;
 }
@@ -91,7 +93,7 @@ p.wy-advice { font-size: 24px; line-height: 1.3; font-weight: 500; margin: 0.4re
   padding: clamp(40px, 7vh, 72px) var(--wy-edge) 40px;
   gap: 1.75rem !important;
 }
-.st-key-ground h2.wy-h2 { font-size: 28px; line-height: 1.15; font-weight: 700; font-stretch: 112%;
+.st-key-ground h2.wy-h2 { font-size: 28px; line-height: 1.15; font-weight: 700; font-stretch: 112%; text-wrap: balance;
                           letter-spacing: -0.01em; color: var(--wy-text); margin: 0; padding: 0; }
 .st-key-ground p.wy-note { color: var(--wy-muted); font-size: 15px; margin: 0.35rem 0 0; }
 .st-key-ground [data-testid="stMetric"] { padding: 4px 0 0; }
@@ -105,6 +107,71 @@ p.wy-advice { font-size: 24px; line-height: 1.3; font-weight: 500; margin: 0.4re
 .st-key-ground [data-testid="stExpander"] p { max-width: 68ch; }   /* a comfortable reading line */
 .st-key-ground [data-testid="stAlertContainer"] { background: var(--wy-raised) !important; }
 .st-key-ground [data-testid="stAlertContainer"] * { color: var(--wy-text) !important; }
+/* "What Weathery looks at" (P2-S2): one native disclosure per signal, then "Why 66%?" */
+.wy-why p.wy-note { max-width: 72ch; }
+.wy-sig-list { display: flex; flex-direction: column; gap: 2px; margin-top: 1.25rem; }
+.wy-sig { border-radius: 4px; transition: background-color 0.15s ease; }
+.wy-sig[open], .wy-sig:hover { background: var(--wy-raised); }
+.wy-sig summary {
+  display: grid; align-items: center; column-gap: 1.25rem; padding: 11px 12px; cursor: pointer; list-style: none;
+  border-radius: 4px;
+  grid-template-columns: minmax(12.5rem, 1.1fr) minmax(8rem, 2fr) minmax(14rem, 1.7fr) minmax(8.5rem, 0.5fr);
+}
+.wy-sig summary::-webkit-details-marker { display: none; }
+.wy-sig-name { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; color: var(--wy-text); }
+.wy-sig-name::before {  /* a small chevron: turns down when the row is open */
+  content: ""; flex: none; width: 6px; height: 6px; margin-left: 2px;
+  border-right: 2px solid var(--wy-muted); border-bottom: 2px solid var(--wy-muted);
+  transform: rotate(-45deg); transition: transform 0.15s ease;
+}
+.wy-sig[open] .wy-sig-name::before { transform: rotate(45deg); }
+.wy-sig-bar { height: 14px; }
+.wy-sig-bar > span { display: block; height: 100%; width: var(--w); background: var(--wy-bar);
+                     border-radius: 0 4px 4px 0; transform-origin: left center; transition: background-color 0.45s ease; }
+.wy-sig.is-key .wy-sig-bar > span { background: var(--wy-water); }
+.wy-sig-val { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem;
+              font-size: 16px; color: var(--wy-text); font-variant-numeric: tabular-nums; }
+.wy-sig-val b { font-weight: 600; }
+.wy-sig-usual { font-size: 15px; color: var(--wy-muted); }
+.wy-sig-tag { font-size: 15px; font-weight: 600; color: var(--wy-text); white-space: nowrap; }
+.wy-sig p { margin: 0; padding: 0 12px 16px 34px; max-width: 68ch; font-size: 16px; line-height: 1.5; color: var(--wy-text); }
+
+h3.wy-h3 { font-size: 22px; line-height: 1.2; font-weight: 700; font-stretch: 112%; letter-spacing: -0.005em;
+           color: var(--wy-text); margin: 2.5rem 0 0; padding: 0; }
+.wy-track { position: relative; max-width: 720px; height: 8px; margin: 52px 11px 52px; border-radius: 4px;
+            background: var(--wy-raised-2); container-type: inline-size; }  /* 1cqw = 1% of the track */
+.wy-track-seg { position: absolute; top: 0; bottom: 0; left: calc(var(--lo) * 1%); width: calc(var(--len) * 1%);
+                border-radius: 4px; background: var(--wy-water); transform-origin: left center; }
+.wy-track.wy-down .wy-track-seg { transform-origin: right center; }
+.wy-dot { position: absolute; left: 0; top: 0; width: 0; height: 100%; pointer-events: none;
+          transform: translateX(calc(var(--at) * 1cqw)); }
+.wy-dot-normal { --at: var(--from); }
+.wy-dot-today { --at: var(--to); }
+.wy-dot::before { content: ""; position: absolute; border-radius: 50%; outline: 3px solid var(--wy-ground); }
+.wy-dot-normal::before { left: -9px; top: -5px; width: 18px; height: 18px; background: var(--wy-bar); }
+.wy-dot-today::before { left: -11px; top: -7px; width: 22px; height: 22px; background: var(--wy-water); }
+/* a label hangs right of its dot at 0%, centred at 50%, left of it at 100%: it never leaves the track */
+.wy-dot-label { position: absolute; left: 0; transform: translateX(calc(var(--at) * -1%)); white-space: nowrap;
+                font-size: 15px; font-variant-numeric: tabular-nums; }
+.wy-dot-today .wy-dot-label { bottom: 24px; font-weight: 600; color: var(--wy-text); }
+.wy-dot-normal .wy-dot-label { top: 24px; color: var(--wy-muted); }
+p.wy-why-text { margin: 0; max-width: 68ch; font-size: 18px; line-height: 1.5; color: var(--wy-text); }
+
+/* The panel moves with the scroll: bars grow, and the today marker slides from the normal day to today.
+   Only where the browser has scroll timelines and motion is welcome; elsewhere it is drawn at rest. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wy-sig-bar > span { animation: wy-grow both cubic-bezier(0.2, 0.7, 0.2, 1);
+                         animation-timeline: view(); animation-range: entry 30% cover 40%; }
+    .wy-track-seg { animation: wy-grow both cubic-bezier(0.2, 0.7, 0.2, 1);
+                    animation-timeline: view(); animation-range: entry 60% cover 50%; }
+    .wy-dot-today { animation: wy-slide both cubic-bezier(0.2, 0.7, 0.2, 1);
+                    animation-timeline: view(); animation-range: entry 60% cover 50%; }
+  }
+}
+@keyframes wy-grow { from { transform: scaleX(0); } }
+@keyframes wy-slide { from { transform: translateX(calc(var(--from) * 1cqw)); } }
+
 p.wy-footer { color: var(--wy-muted); font-size: 14px; line-height: 1.6; margin: 1rem 0 0; }
 p.wy-footer a { color: var(--wy-yellow); text-underline-offset: 3px; }
 
@@ -117,6 +184,16 @@ p.wy-footer a { color: var(--wy-yellow); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .wy-count { animation: none; }
   .wy-sky-text { transition: none; }
+  .wy-sig, .wy-sig-bar > span, .wy-sig-name::before { transition: none; }
+}
+
+/* narrower screens: a simple stack per signal: the name, the bar, then the values with the tag after them */
+@media (max-width: 860px) {
+  .wy-sig summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 0.75rem; }
+  .wy-sig-name { flex: 1 0 100%; }
+  .wy-sig-bar { flex: 0 0 calc(100% - 22px); margin-left: 22px; }
+  .wy-sig-val { margin-left: 22px; }
+  .wy-sig-tag:empty { display: none; }
 }
 
 /* ---------- phones ---------- */

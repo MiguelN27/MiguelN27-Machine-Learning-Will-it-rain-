@@ -61,4 +61,4 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 - Errors say what broke and what to do: "Can't reach the weather service right now. Try again in a minute."
 
 ## Status
-- Phase 1 done: the MVP runs locally (`streamlit run src/app.py`). The Forecast page has been redesigned as "tomorrow's sky" (P2-S4, pulled forward). Next: the rest of Phase 2 (improve), then Phase 3 (deploy + presentation). Solo project. Brief: 4Geeks ML final project.
+- Phase 1 done: the MVP runs locally (`streamlit run src/app.py`). The Forecast page has been redesigned as "tomorrow's sky" (P2-S4, pulled forward) and explains each prediction in "What Weathery looks at" (P2-S2): the signals the model relies on, today vs a normal day for the city and month, and why the % is what it is. Next: the rest of Phase 2 (improve), then Phase 3 (deploy + presentation). Solo project. Brief: 4Geeks ML final project.

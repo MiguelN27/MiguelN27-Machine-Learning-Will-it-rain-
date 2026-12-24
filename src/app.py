@@ -3,7 +3,8 @@
 Pick a city -> the app asks Open-Meteo for today and the 3 days before -> builds the
 same features as training (src/features.py) -> the saved model gives the chance of rain.
 The whole page then becomes tomorrow's sky for that chance (src/web/sky.js), and a 3D rain
-gauge fills to it (src/web/gauge.html).
+gauge fills to it (src/web/gauge.html). Below, "What Weathery looks at" shows the signals the
+model relies on and what moved today's chance (src/explain.py, P2-S2).
 
 Run it from the project folder:  streamlit run src/app.py
 """
@@ -18,6 +19,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
+import explain
 from config import CITIES_CSV, DAILY_VARS, FORECAST_URL, MODELS_DIR
 from features import FEATURES, build_features
 
@@ -48,6 +50,13 @@ def load_model():
 def load_metrics() -> dict:
     with open(MODELS_DIR / "metrics.json", encoding="utf-8") as f:
         return json.load(f)
+
+
+@st.cache_data
+def load_typical() -> pd.DataFrame | None:
+    """The usual weather per city and month (made by `python src/explain.py`); None if it's missing."""
+    path = MODELS_DIR / "typical.csv"
+    return explain.load_typical(path) if path.exists() else None
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -176,6 +185,95 @@ def show_today(city: str, result: dict) -> None:
     temp.metric("Max temp", f"{day['temperature_2m_max']:.0f} °C")
 
 
+TOP_SIGNALS = 8  # bars in "What Weathery looks at"
+
+
+def top_signals() -> list[tuple[str, float]]:
+    """The weather signals the model relies on most (permutation importance saved by 03_model.ipynb).
+
+    Signals without plain words in explain.SIGNALS (the city itself) are left out, and wind
+    direction (stored as two numbers) shows once.
+    """
+    rows, names = [], set()
+    for item in load_metrics()["top_features"]:
+        signal = explain.SIGNALS.get(item["feature"])
+        if signal and signal.name not in names:
+            rows.append((item["feature"], item["auc_drop"]))
+            names.add(signal.name)
+    return rows[:TOP_SIGNALS]
+
+
+def why_html(city: str, result: dict, why: "explain.Why | None", n_cities: int) -> str:
+    """The panel: the model's top signals as bars, today vs usual on each row, then why this %.
+
+    With no usual values (why is None) the bars still show, without "usually" and the "Why" block.
+    """
+    day = result["day"]
+    day_word = "today" if result["is_today"] else "yesterday"
+    signals = top_signals()
+    top_feature, top_weight = signals[0]
+    top_name = explain.SIGNALS[top_feature].name.format(day=day_word).lower()
+    reasons = why.reasons if why else []
+    tag = "↑ pushed it up" if why and why.move > 0 else "↓ pulled it down"
+
+    rows = []
+    for i, (feature, weight) in enumerate(signals):
+        signal = explain.SIGNALS[feature]
+        # blue only if its group moved the chance most AND its own value differs from usual
+        is_key = explain.GROUP_OF.get(feature) in reasons and explain.differs(feature, day, why.usual)
+        share = weight / top_weight
+        usual_text = explain.show(feature, why.usual) if why else ""
+        if feature.startswith("wind_dir"):
+            usual_text = usual_text.removeprefix("from the ")  # "usually south-east": shorter, still clear
+        usual = f'<span class="wy-sig-usual">usually {escape(usual_text)}</span>' if why else ""
+        tag_html = f'<span class="wy-sig-tag">{tag if is_key else ""}</span>'
+        relies = ("Weathery relies on this signal more than on any other." if i == 0 else
+                  f"Weathery relies on it about {round(share * 20) * 5}% as much as on {top_name}.")
+        rows.append(
+            f'<details class="wy-sig{" is-key" if is_key else ""}" style="--w:{share * 100:.1f}%">'
+            f'<summary><span class="wy-sig-name">{escape(signal.name.format(day=day_word))}</span>'
+            f'<span class="wy-sig-bar" aria-hidden="true"><span></span></span>'
+            f'<span class="wy-sig-val"><b>{escape(explain.show(feature, day))}</b>{usual}</span>'
+            f'{tag_html}</summary>'
+            f'<p>{escape(signal.why)} {relies}</p></details>')
+
+    intro = f"The weather signals Weathery relies on most, over all {n_cities} cities, longest bar first."
+    if reasons:
+        intro += f" The blue ones moved {escape(city)}'s chance most {day_word}."
+    intro += " Open a row to see why it matters."
+    html = (f'<section class="wy-why"><h2 class="wy-h2">What Weathery looks at</h2>'
+            f'<p class="wy-note">{intro}</p><div class="wy-sig-list">{"".join(rows)}</div>')
+
+    if why:
+        today, normal = round(why.chance * 100), round(why.normal * 100)
+        low, high = sorted((normal, today))
+        month = day["date"].strftime("%B")
+        when = day_word.capitalize()
+        html += (
+            f'<h3 class="wy-h3">Why {today}%?</h3>'
+            f'<div class="wy-track wy-{"up" if today >= normal else "down"}" '
+            f'style="--from:{normal};--to:{today};--lo:{low};--len:{high - low}" role="img" '
+            f'aria-label="A normal {month} day: {normal}%. {when}: {today}%.">'
+            f'<span class="wy-track-seg"></span>'
+            f'<span class="wy-dot wy-dot-normal"><span class="wy-dot-label">'
+            f'A normal {month} day: {normal}%</span></span>'
+            f'<span class="wy-dot wy-dot-today"><span class="wy-dot-label">'
+            f'{when}: {today}%</span></span></div>'
+            f'<p class="wy-why-text">{escape(explain.why_sentence(why, day, city, day_word))}</p>')
+    return html + "</section>"
+
+
+def show_why(city: str, result: dict, n_cities: int) -> None:
+    why = None
+    typical = load_typical()
+    if typical is not None:
+        try:
+            why = explain.explain(load_model(), result["day"], typical)
+        except KeyError:  # no usual values for this city and month: show the bars only
+            logging.warning("No usual weather for %s in month %s", city, result["day"]["month"])
+    st.html(why_html(city, result, why, n_cities))
+
+
 def show_how_sure() -> None:
     m = load_metrics()
     dry, maybe, likely = m["verdict_bands"]  # saved in this order by 03_model.ipynb
@@ -251,6 +349,7 @@ with st.container(key="sky"):
 with st.container(key="ground"):
     if result is not None:
         show_today(city_name, result)
+        show_why(city_name, result, len(cities))
     show_how_sure()
     st.html('<p class="wy-footer">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a><br>'
             'A learning project, not an official forecast.</p>')

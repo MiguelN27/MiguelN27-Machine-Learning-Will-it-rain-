@@ -1,6 +1,6 @@
 # PLAN — Weathery (Will it rain tomorrow?)
 
-> **Status:** Phase 1 done; P2-S4 redesign done (pulled forward, D20), waiting for Miguel's review · Next step: Phase 2 (P2-S1), after Miguel's go · **Updated:** 2026-12-24 · **In progress**
+> **Status:** Phase 1 done; P2-S1 (boosting tried, app keeps the forest), P2-S2 ("What Weathery looks at") and P2-S4 (redesign) done, waiting for Miguel's review · Next step: P2-S3, after Miguel's go · **Updated:** 2026-12-24 · **In progress**
 > **Context files:** `contexts/APP-CONTEXT-weathery.md` · `contexts/DESIGN-weathery.md` · `contexts/WEATHERY-WEB-FUNDAMENTALS.md`
 > **Repo:** https://github.com/MiguelN27/MiguelN27-Machine-Learning-Will-it-rain- · **Live:** _tbd_
 
@@ -65,6 +65,7 @@ weathery/
 │   ├── fetch_data.py   # API → CSV
 │   ├── load_db.py      # CSV → SQLite (INSERT)
 │   ├── features.py     # ONE place that builds features (used by notebook AND app)
+│   ├── explain.py      # P2-S2: today vs a normal day for the city and month ("Why 66%?")
 │   ├── viz.py          # chart style for the notebooks
 │   ├── app.py          # Streamlit page 1: Forecast
 │   └── pages/how_it_works.py  # Streamlit page 2: data + model story
@@ -72,10 +73,12 @@ weathery/
 │   ├── 00_api_check.ipynb       # P0-S2: what the API returns
 │   ├── 01_stats.ipynb
 │   ├── 02_eda.ipynb
-│   └── 03_model.ipynb
+│   ├── 03_model.ipynb
+│   └── 04_boosting.ipynb        # P2-S1: gradient boosting vs the tuned forest
 ├── models/
 │   ├── model.pkl       # the whole pipeline (scaler + encoder + tuned forest), 12.3 MB
-│   └── metrics.json    # test scores for the app's "How sure is this?"
+│   ├── metrics.json    # test scores for the app's "How sure is this?" + the top signals
+│   └── typical.csv     # usual weather per city and month (2015-2022 medians), from explain.py
 ├── requirements.txt            # what the app needs (the cloud host installs this)
 └── requirements-dev.txt        # + notebook and chart tools (local only)
 ```
@@ -117,6 +120,9 @@ weathery/
 | D20 | Forecast page look | Polish the "after the rain" look / full redesign | Full redesign, "tomorrow's sky": the page is the sky for the % (clear + sun → clouds → storm with rain and lightning), a 3D glass gauge fills to the %, large text on the sky, small text on a solid ground band; Archivo replaces IBM Plex Sans | Miguel asked for something more eye-catching, using the impeccable, taste-skill and frontend-design plugins; P2-S4 pulled forward | 2026-12-23 |
 | D21 | Sky + 3D gauge tech | CSS only / JavaScript in the page + Three.js | Sky: WebGL + canvas script injected with `st.html(unsafe_allow_javascript=True)`, kept on `window` so it morphs between cities. Gauge: Three.js 0.188.0 pinned from jsDelivr inside `st.iframe`. Fallbacks: flat sky colour without WebGL, the SVG gauge (D19) if 3D or the CDN fails | Real 3D and a live sky need JavaScript; pinned versions and fallbacks keep it safe. The SVG gauge is now only the fallback | 2026-12-23 |
 | D22 | Streamlit version | Any ≥ 1.40 / pin 1.69.x | `streamlit>=1.69,<1.70` | The new styling hooks into Streamlit's own class names, which can change in any release | 2026-12-23 |
+| D23 | Boosting library (P2-S1) | XGBoost / LightGBM / scikit-learn HistGradientBoosting | `HistGradientBoostingClassifier` (scikit-learn 1.10.0), categories read natively | Same method as LightGBM, no new package for the app. LightGBM can't run on this Mac without Homebrew + OpenMP. XGBoost scored the same in a quick test (0.866 vs 0.865) but would add a package (the 6 MB `xgboost-cpu` on the cloud host). Miguel's choice | 2026-12-24 |
+| D24 | Swap the app's model? (P2-S1) | Swap if it wins / notebook only; after the result: keep the rule / raise the limit / re-tune | Rule set before the run: swap only if (1) the gain beats chance in a bootstrap, (2) every calibration group is within 3 points, (3) the file is under 25 MB. Result: (1) ✓ +0.011 ROC-AUC (+0.009 to +0.014), (3) ✓ 0.6 MB, (2) ✗ 3.5 points (forest 2.6). **The app keeps the tuned forest (D16)** | A check changed after seeing the result means nothing. The app shows the % itself, so honest probabilities come first. Miguel's choice | 2026-12-24 |
+| D25 | "Why" panel (P2-S2) | General top-features chart / per-prediction "why" / SHAP | Miguel's mix: the 8 signals the model relies on most (permutation importance, same for every city) as bars, each row with today's value vs the usual value for this city and month; today's main reasons in blue with "pushed it up / pulled it down"; then "Why 66%?": the model asked again with each group of signals set to usual (one batched call, ~20 ms) and with all of them (a normal day), in one plain sentence. Usual values = 2015-2022 medians, saved in `models/typical.csv` (the deployed app has no database) | Explains tonight's number in plain words with no new package (SHAP would add a heavy dependency and split credit between near-duplicate columns). Limit: groups are tested one at a time, so their effects don't add up exactly; only the biggest are named, and only when a value visibly differs from usual |
 
 ## 6. Action Plan
 
@@ -170,8 +176,8 @@ weathery/
   - **Review checklist:** App reuses `features.py` (no copied logic) · error message if API fails · loads model once.
 
 ### Phase 2 — Improve
-- [ ] **P2-S1 · Try XGBoost or LightGBM** vs tuned RF
-- [ ] **P2-S2 · "Why" panel:** top features chart in the app
+- [x] **P2-S1 · Try XGBoost or LightGBM** vs tuned RF → `notebooks/04_boosting.ipynb`: tuned HistGradientBoosting (D23) scores ROC-AUC 0.865 vs 0.854, F1 0.683 vs 0.658, Brier 0.140 vs 0.145; the gain is real (bootstrap +0.009 to +0.014). But above 40% it overstates by up to 3.5 points (limit 3) and calibration steps didn't fix it, so the app keeps the forest (D24)
+- [x] **P2-S2 · "Why" panel:** top features chart in the app → "What Weathery looks at" on the ground (D25): 8 bars from `metrics.json`, today vs usual on each row (`models/typical.csv`, made by `src/explain.py`), main reasons in blue, rows open to say why the signal matters, then "Why 66%?" (normal-day vs today marker + one sentence). Over 2,000 test days: 60% name 1-2 reasons, 33% say "close to a normal day", 7% "the weather as a whole". AppTest 4/4 (new: panel shown on a result, hidden on an error, bars only without usual values); taste-skill lint 0/0, impeccable detect clean; checked at 1440, 1024 (reduced motion) and 390 px
 - [ ] **P2-S3 · How it works page:** data, key EDA charts, model score (see DESIGN)
 - [x] **P2-S4 · Design polish → redesign (pulled forward, D20):** "tomorrow's sky" Forecast page with the impeccable, taste-skill and frontend-design plugins (see DESIGN)
 
@@ -190,7 +196,7 @@ weathery/
 - **Decided (D18):** the forecast API's "today" row is partly a forecast until midnight. The app uses it as-is and says so in a caption.
 - **Risk (P1-S1):** Open-Meteo counts big requests (many days × many variables) as several calls against its free limits. Guard: pause between cities, handle 429, skip cities already downloaded.
 - **Answered (P1-S1):** the deployed app reads the city list from `data/cities.csv`, which is committed. The database stays out of Git.
-- **Limitation (P1-S6):** Random Forest plateaus at ROC-AUC ≈ 0.855 whatever its settings. Further gains need a different model family (P2-S1).
+- **Limitation (P1-S6, P2-S1):** Random Forest plateaus at ROC-AUC ≈ 0.855 whatever its settings. Gradient boosting reaches ≈ 0.865, but its percentages are slightly too confident above 40% (D24). Both families level off, so bigger gains would need new information (for example the forecast models' own rain predictions), not another model.
 - **Cities (decided, D14/D15):** 18 cities in `data/cities.csv`, 4 climate zones: Tropical (Singapore, Mumbai, Miami, Lagos) · Dry (Cairo, Phoenix, Madrid) · Temperate (Lisbon, London, Seattle, Tokyo, Sydney, Buenos Aires, Bogotá, Cape Town) · Continental (Chicago, Moscow, Beijing).
 
 ## 8. Changelog
@@ -208,3 +214,5 @@ weathery/
 | 2026-12-23 | P1-S6 done: tuned RF saved (`model.pkl` 12.3 MB, `metrics.json`); tuning plateaued (fair checks + wider search in notebook); calibration checked; D16, D17 added; scikit-learn pinned | Best model for the app, with honest probabilities |
 | 2026-12-23 | P1-S7 done: Forecast page (`src/app.py`) with theme from the design tokens, rain-gauge SVG, verdicts, today's numbers, "How sure is this?" from `metrics.json`, empty/loading/error/missing-data states; D18, D19 added. **Phase 1 done** | MVP end to end |
 | 2026-12-24 | P2-S4 done (pulled forward): "tomorrow's sky" redesign. Live WebGL sky follows the % (sun → clouds → storm bodies, rain, capped lightning, real wind), 3D Three.js gauge with SVG fallback, Archivo, sky + ground layout; impeccable finish review applied (storm clouds, sun, label width, phone timing, wraps); text turns white at 58% where the sky is measured mid-grey; `PRODUCT.md` added; D20–D22; Streamlit pinned | Miguel asked for a more eye-catching app |
+| 2026-12-24 | P2-S1 done: `04_boosting.ipynb` compares a tuned HistGradientBoosting (D23) with the tuned forest. Better ranking (0.865 vs 0.854, real gain) but 3.5 points over-confident above 40%, so it fails the honesty check agreed before the run; the app keeps the forest (D24). No new package | Try a stronger model family |
+| 2026-12-24 | P2-S2 done: "What Weathery looks at" panel (D25): `src/explain.py` + `models/typical.csv`, bars of the top 8 signals with today vs usual, main reasons in blue, "Why 66%?" marker and sentence; DESIGN updated first, then reconciled | Miguel asked for the general chart plus a simple "why this %", interactive and eye-catching |
