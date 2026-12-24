@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<!-- Weathery 3D rain gauge (Three.js). app.py fills in __CONFIG__ and __FALLBACK__. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,700&display=swap" rel="stylesheet">
+<style>
+  /* same colour scheme as the page, otherwise browsers paint the frame opaque */
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #stage { position: absolute; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; outline: none; }
+  #stage canvas:active { cursor: grabbing; }
+  #fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+  #fallback[hidden] { display: none; }
+  #fallback .plate { background: #EEF3F6; border-radius: 8px; padding: 14px 18px; }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="fallback" hidden><div class="plate">__FALLBACK__</div></div>
+<script>
+  window.WY = __CONFIG__;   // {percent: 0-100 or null, skyDark: true when the page sky is dark}
+  window.WY_FALLBACK = function () {
+    if (window.WY_OK) return;
+    document.getElementById("stage").remove();
+    document.getElementById("fallback").hidden = false;
+  };
+  // No WebGL, or the 3D library didn't load in time: show the flat gauge instead.
+  (function () {
+    const c = document.createElement("canvas");
+    if (!(c.getContext("webgl2") || c.getContext("webgl"))) window.WY_FALLBACK();
+    else setTimeout(window.WY_FALLBACK, 6000);
+  })();
+</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const percent = window.WY.percent;                 // null = empty gauge
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stage = document.getElementById("stage");
+
+// ---------- renderer, scene, camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+renderer.domElement.setAttribute("aria-hidden", "true");
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+const target = new THREE.Vector3(0, 1.72, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+const sunLight = new THREE.DirectionalLight(0xffffff, 1.6);
+sunLight.position.set(-3, 6, 5);
+scene.add(sunLight);
+
+// ---------- the gauge (all heights in scene units; 0% at y=0.15, 100% at y=2.85) ----------
+const Y0 = 0.15, Y100 = 2.85, R = 0.42;
+const gauge = new THREE.Group();
+scene.add(gauge);
+
+const glassMat = (opacity, side) => new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, metalness: 0, roughness: 0.05, transparent: true, opacity,
+  clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6, side, depthWrite: false,
+});
+for (const side of [THREE.BackSide, THREE.FrontSide]) {     // back first, so the glass reads as round
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 3.0, 96, 1, true), glassMat(side === THREE.BackSide ? 0.10 : 0.20, side));
+  tube.position.y = 1.5;
+  gauge.add(tube);
+  const funnelProfile = [[R, 3.0], [R + 0.02, 3.1], [0.95, 3.62], [0.98, 3.68]].map(([x, y]) => new THREE.Vector2(x, y));
+  gauge.add(new THREE.Mesh(new THREE.LatheGeometry(funnelProfile, 96), glassMat(side === THREE.BackSide ? 0.12 : 0.24, side)));
+}
+const bottom = new THREE.Mesh(new THREE.CircleGeometry(R, 64), glassMat(0.25, THREE.DoubleSide));
+bottom.rotation.x = -Math.PI / 2;
+bottom.position.y = 0.02;
+gauge.add(bottom);
+
+const yellow = new THREE.MeshStandardMaterial({ color: 0xF5C518, roughness: 0.35, metalness: 0.2 });
+const slate = new THREE.MeshStandardMaterial({ color: 0x1A2833, roughness: 0.6, metalness: 0.3 });
+const rim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 16, 128), yellow);
+rim.rotation.x = Math.PI / 2; rim.position.y = 3.68; gauge.add(rim);
+const collar = new THREE.Mesh(new THREE.TorusGeometry(R + 0.015, 0.03, 16, 96), yellow);
+collar.rotation.x = Math.PI / 2; collar.position.y = 3.0; gauge.add(collar);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.64, 0.18, 96), slate);
+base.position.y = -0.09; gauge.add(base);
+const band = new THREE.Mesh(new THREE.CylinderGeometry(0.605, 0.605, 0.04, 96, 1, true), yellow);
+band.position.y = -0.02; gauge.add(band);
+
+// scale: ticks every 10%, labels at the verdict lines (40% and 70%), drawn on the front of the glass
+async function makeScale() {
+  try { await Promise.race([document.fonts.load("700 48px Archivo"), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+  // the strip wraps 2.2 rad of the tube: give the canvas the same width:height as the strip,
+  // so one canvas pixel is square on the glass and the labels keep Archivo's real width
+  const ARC = 2.2, PXU = 2048 / 3.0;                     // canvas pixels per world unit
+  const H = 2048, W = Math.round(ARC * (R + 0.006) * PXU);
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  const yOf = (pct) => H - (Y0 + (Y100 - Y0) * pct / 100) / 3.0 * H;
+  const xOf = (u) => W / 2 + u * PXU;                    // u: distance round the glass from the front, world units
+  g.lineCap = "round";
+  // marks in the page's text colour: white on dark skies, dark ink on light skies, with a soft halo
+  const dark = !!window.WY.skyDark;
+  const ink = dark ? "#FFFFFF" : "#0B1A24", halo = dark ? "rgba(11,26,36,0.55)" : "rgba(255,255,255,0.75)";
+  for (let pct = 10; pct <= 100; pct += 10) {
+    const major = pct === 40 || pct === 70;
+    const y = yOf(pct);
+    const x1 = xOf(major ? -0.19 : -0.12), x2 = xOf(-0.01);
+    for (const [w, c] of [[major ? 20 : 14, halo], [major ? 10 : 6, ink]]) {
+      g.strokeStyle = c; g.lineWidth = w;
+      g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
+    }
+    if (major) {
+      g.font = `700 ${Math.round(0.165 * PXU)}px Archivo, Arial, sans-serif`;
+      g.textAlign = "left"; g.textBaseline = "middle";
+      g.lineJoin = "round";
+      g.lineWidth = 18; g.strokeStyle = halo; g.strokeText(`${pct}%`, xOf(0.03), y + 4);
+      g.fillStyle = ink; g.fillText(`${pct}%`, xOf(0.03), y + 4);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  // a partial cylinder just outside the glass, facing the camera
+  const geo = new THREE.CylinderGeometry(R + 0.006, R + 0.006, 3.0, 48, 1, true, -1.1, 2.2);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  mesh.position.y = 1.5;
+  mesh.renderOrder = 3;
+  gauge.add(mesh);
+}
+makeScale();
+
+// water: a column plus a rippling surface with a bright meniscus ring
+const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x2F7FD1, roughness: 0.12, metalness: 0, transparent: true,
+  opacity: 0.86, clearcoat: 1, envMapIntensity: 1.2, emissive: 0x0b3a6b, emissiveIntensity: 0.35, depthWrite: false });
+const water = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.02, R - 0.02, 1, 96, 1, false), waterMat);
+water.renderOrder = 1;
+const surfaceGeo = new THREE.CircleGeometry(R - 0.02, 96, 0, Math.PI * 2);
+surfaceGeo.rotateX(-Math.PI / 2);
+const surfaceBase = surfaceGeo.attributes.position.array.slice();
+const surface = new THREE.Mesh(surfaceGeo, new THREE.MeshPhysicalMaterial({ color: 0x5FA3E8, roughness: 0.05,
+  transparent: true, opacity: 0.92, clearcoat: 1, envMapIntensity: 1.8, side: THREE.DoubleSide, depthWrite: false }));
+surface.renderOrder = 2;
+const meniscus = new THREE.Mesh(new THREE.TorusGeometry(R - 0.025, 0.012, 8, 96),
+  new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.8 }));
+meniscus.rotation.x = Math.PI / 2;
+const waterGroup = new THREE.Group();
+waterGroup.add(water, surface, meniscus);
+gauge.add(waterGroup);
+
+function setLevel(frac) {                                  // frac 0..1 of the scale
+  const top = Y0 + (Y100 - Y0) * frac;
+  const h = Math.max(0.001, top - 0.03);
+  water.scale.y = h; water.position.y = 0.03 + h / 2;
+  surface.position.y = top; meniscus.position.y = top;
+  waterGroup.visible = frac > 0.002;
+}
+
+function ripple(t, amp) {
+  const pos = surfaceGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = surfaceBase[i * 3], z = surfaceBase[i * 3 + 2];
+    const r = Math.hypot(x, z);
+    pos.array[i * 3 + 1] = amp * (Math.sin(r * 22 - t * 3.2) * 0.6 + Math.sin(x * 9 + t * 1.7) * 0.4) * (0.3 + r / R);
+  }
+  pos.needsUpdate = true;
+  surfaceGeo.computeVertexNormals();
+}
+
+// rain drops falling into the funnel while it fills (only when rain is plausible)
+const dropGeo = new THREE.SphereGeometry(0.03, 10, 8);
+dropGeo.scale(1, 2.4, 1);
+const dropMat = new THREE.MeshPhysicalMaterial({ color: 0xa9d2f7, roughness: 0.05, transparent: true, opacity: 0.85, envMapIntensity: 1.5 });
+const drops = [];
+function spawnDrop() {
+  const m = new THREE.Mesh(dropGeo, dropMat);
+  const a = Math.random() * Math.PI * 2, r = Math.random() * 0.75;
+  m.position.set(Math.cos(a) * r, 5.4 + Math.random() * 0.6, Math.sin(a) * r);
+  m.userData.v = 4 + Math.random() * 1.5;
+  gauge.add(m);
+  drops.push(m);
+}
+
+// ---------- camera path: a high three-quarter view swinging to the front ----------
+const RADIUS = 9.4;
+const START = { az: 0.62, el: 0.62 }, END = { az: 0.0, el: 0.10 };
+function placeCamera(az, el) {
+  camera.position.set(target.x + RADIUS * Math.cos(el) * Math.sin(az), target.y + RADIUS * Math.sin(el),
+                      target.z + RADIUS * Math.cos(el) * Math.cos(az));
+  camera.lookAt(target);
+}
+
+// ---------- drag to turn ----------
+let spin = 0, spinVel = 0, dragging = false, lastX = 0, lastMove = 0;
+const el = renderer.domElement;
+el.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastMove = performance.now(); el.setPointerCapture(e.pointerId); });
+el.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const t = performance.now();
+  const d = (e.clientX - lastX) * 0.012;
+  spin += d; spinVel = d / Math.max(1, t - lastMove) * 16; lastX = e.clientX; lastMove = t;
+});
+const stop = () => { dragging = false; };
+el.addEventListener("pointerup", stop);
+el.addEventListener("pointercancel", stop);
+
+// ---------- size ----------
+function resize() {
+  const w = stage.clientWidth || 300, h = stage.clientHeight || 400;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // keep the whole gauge in view on narrow frames
+  camera.fov = w / h < 0.62 ? 34 : 28;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+// ---------- animation ----------
+const FILL = 2.2, SWING = 1.8;
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const frac = percent == null ? 0 : Math.max(0, Math.min(100, percent)) / 100;
+// the moment starts when the whole tube is in view (75% of the gauge; on a phone it sits below the verdict)
+let t0 = null;
+let lastT = performance.now() / 1000, dropClock = 0;
+const begin = () => { if (t0 == null) t0 = performance.now() / 1000; };
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.intersectionRatio >= 0.75)) { begin(); io.disconnect(); } },
+                                      { threshold: [0, 0.75, 1] });
+  io.observe(stage);
+} else begin();
+
+function frame() {
+  const t = performance.now() / 1000, dt = Math.min(0.05, t - lastT);
+  lastT = t;
+  const since = t0 == null ? 0 : t - t0;                 // waiting off screen: hold the start pose
+  const k = reduced || percent == null ? 1 : Math.min(1, since / FILL);
+  const ks = reduced || percent == null ? 1 : Math.min(1, since / SWING);
+  const s = easeOut(ks);
+  placeCamera(START.az + (END.az - START.az) * s, START.el + (END.el - START.el) * s);
+  setLevel(frac * easeOut(k));
+
+  if (!reduced && percent != null) {
+    ripple(t, k < 1 ? 0.03 : 0.008);
+    if (percent >= 40 && t0 != null && k < 1) {
+      dropClock += dt * (6 + percent / 6);
+      while (dropClock > 1) { spawnDrop(); dropClock -= 1; }
+    }
+  }
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const m = drops[i];
+    m.userData.v += 9.8 * dt;
+    m.position.y -= m.userData.v * dt;
+    if (m.position.y < 3.55) { gauge.remove(m); drops.splice(i, 1); }
+  }
+  if (!dragging) { spin += spinVel; spinVel *= 0.92; }
+  gauge.rotation.y = spin;
+  renderer.render(scene, camera);
+}
+
+window.WY_OK = true;
+const still = reduced || percent == null;
+if (still) {
+  // nothing moves by itself: draw on demand (first frame, resize, drag)
+  const draw = () => frame();
+  draw();
+  setTimeout(draw, 1700);                                  // once more after the scale texture is ready
+  new ResizeObserver(draw).observe(stage);
+  let raf = 0;
+  const loop = () => { frame(); raf = (dragging || Math.abs(spinVel) > 0.0005) ? requestAnimationFrame(loop) : 0; };
+  el.addEventListener("pointerdown", () => { if (!raf) raf = requestAnimationFrame(loop); });
+} else {
+  renderer.setAnimationLoop(() => { if (!document.hidden) frame(); });
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # PLAN — Weathery (Will it rain tomorrow?)
 
-> **Status:** Phase 1 · Checkpoint 2 done (P1-S4 to S6), waiting for Miguel's review · Next step: P1-S7 (app) · **Updated:** 2026-12-23 · **In progress**
+> **Status:** Phase 1 done; P2-S4 redesign done (pulled forward, D20), waiting for Miguel's review · Next step: Phase 2 (P2-S1), after Miguel's go · **Updated:** 2026-12-24 · **In progress**
 > **Context files:** `contexts/APP-CONTEXT-weathery.md` · `contexts/DESIGN-weathery.md` · `contexts/WEATHERY-WEB-FUNDAMENTALS.md`
 > **Repo:** https://github.com/MiguelN27/MiguelN27-Machine-Learning-Will-it-rain- · **Live:** _tbd_
 
@@ -112,6 +112,11 @@ weathery/
 | D15 | Climate zones | Köppen subtypes / 4 main groups | 4 groups: Tropical, Dry, Temperate, Continental (Köppen A, B, C, D) | Enough cities per group to learn from; Madrid counts as Dry (Köppen BSk, semi-arid) | 2026-12-23 |
 | D16 | Final model | Untuned RF (0.855, 27.7 MB) / tuned RF (0.854, 12.3 MB) / re-tune | Tuned Random Forest: 271 trees, depth 14, 30% of predictors per split, 57% of days per tree, ≥ 11 days per leaf. Test (2023–2024): ROC-AUC 0.854, F1 0.658, precision 0.713, recall 0.611 (rule: 0.716 / 0.624) | Forest has plateaued (every setting 0.853–0.856); same score within the test score's wobble, under half the size. Miguel's choice | 2026-12-23 |
 | D17 | Honest probabilities | class_weight="balanced" / none + check calibration | No class weights; calibration checked (≤ 3 points off; ≥ 70% days rained 84%). scikit-learn pinned to 1.10.0 in `requirements.txt` | The app shows the % itself, so it must mean what it says; a saved model must load with the version that saved it | 2026-12-23 |
+| D18 | Today's partial row | Predict from today as-is / from yesterday | Today as-is (the forecast fills the rest of the day), with a caption saying so; falls back to yesterday only if today's data is incomplete | Keeps the promise "check tonight, know tomorrow"; all 20 variables arrive complete for today in practice | 2026-12-23 |
+| D19 | Gauge rendering | SVG via `st.html` / SVG via `st.markdown(unsafe_allow_html=True)` / Altair | `st.markdown(unsafe_allow_html=True)`; the styles stay in `st.html` | Streamlit 1.69 cleans `st.html` with an HTML-only filter that removes SVG; the gauge HTML is built only from our own numbers + an escaped city name from the fixed list | 2026-12-23 |
+| D20 | Forecast page look | Polish the "after the rain" look / full redesign | Full redesign, "tomorrow's sky": the page is the sky for the % (clear + sun → clouds → storm with rain and lightning), a 3D glass gauge fills to the %, large text on the sky, small text on a solid ground band; Archivo replaces IBM Plex Sans | Miguel asked for something more eye-catching, using the impeccable, taste-skill and frontend-design plugins; P2-S4 pulled forward | 2026-12-23 |
+| D21 | Sky + 3D gauge tech | CSS only / JavaScript in the page + Three.js | Sky: WebGL + canvas script injected with `st.html(unsafe_allow_javascript=True)`, kept on `window` so it morphs between cities. Gauge: Three.js 0.188.0 pinned from jsDelivr inside `st.iframe`. Fallbacks: flat sky colour without WebGL, the SVG gauge (D19) if 3D or the CDN fails | Real 3D and a live sky need JavaScript; pinned versions and fallbacks keep it safe. The SVG gauge is now only the fallback | 2026-12-23 |
+| D22 | Streamlit version | Any ≥ 1.40 / pin 1.69.x | `streamlit>=1.69,<1.70` | The new styling hooks into Streamlit's own class names, which can change in any release | 2026-12-23 |
 
 ## 6. Action Plan
 
@@ -158,9 +163,9 @@ weathery/
   - **Done when:** RandomizedSearchCV (with TimeSeriesSplit) beats untuned score; `models/model.pkl` saved with its pipeline. → Tuned 0.854 vs untuned 0.855: the forest has plateaued, so tuning didn't beat the defaults. The tuned model was kept for its size (D16); `model.pkl` 12.3 MB + `metrics.json` saved
   - **Claude Code brief:** "Tune the best model with a time-aware CV. Save the full pipeline (encoding + model) to one file."
   - **Review checklist:** Search space is small enough to run in minutes · final score still measured on 2023–2024.
-- [ ] **P1-S7 · Streamlit app (local)** · ~2 h
+- [x] **P1-S7 · Streamlit app (local)** · ~2 h
   - **Goal:** End-to-end prediction from a real city.
-  - **Done when:** Locally: pick city → app fetches today + last 3 days → shows % chance + today's key numbers.
+  - **Done when:** Locally: pick city → app fetches today + last 3 days → shows % chance + today's key numbers. → `src/app.py` + `.streamlit/config.toml`; run with `streamlit run src/app.py`; all 18 cities predict live
   - **Claude Code brief:** "Read contexts/DESIGN-weathery.md. Build `app.py` (Forecast page only, theme from the design file): city dropdown from the DB, call the Open-Meteo forecast API, build features with `features.py`, load model.pkl, show probability. Handle API errors."
   - **Review checklist:** App reuses `features.py` (no copied logic) · error message if API fails · loads model once.
 
@@ -168,7 +173,7 @@ weathery/
 - [ ] **P2-S1 · Try XGBoost or LightGBM** vs tuned RF
 - [ ] **P2-S2 · "Why" panel:** top features chart in the app
 - [ ] **P2-S3 · How it works page:** data, key EDA charts, model score (see DESIGN)
-- [ ] **P2-S4 · Design polish:** run the design skills on the app (see DESIGN → Using Claude Code design skills)
+- [x] **P2-S4 · Design polish → redesign (pulled forward, D20):** "tomorrow's sky" Forecast page with the impeccable, taste-skill and frontend-design plugins (see DESIGN)
 
 ### Phase 3 — Ship
 - [ ] **P3-S1 · Deploy** on Streamlit Community Cloud (live link works from another device)
@@ -182,7 +187,7 @@ weathery/
 - **Risk:** App features ≠ training features (train/serve skew). Guard: one `features.py` used by both.
 - **Risk:** Open-Meteo data is modelled (ERA5 reanalysis), not station readings. Mention it as a limitation. Seen in P1-S3: Singapore has rain ≥ 1 mm on 80% of days, probably too many (these models over-produce light tropical rain).
 - **Risk:** The live app's numbers come from the forecast API, which uses a different grid point and weather model than the archive (Lisbon: 38.75, -9.18 vs 38.70, -9.20). Expect small differences; mention as a limitation.
-- **Risk (P1-S7):** The forecast API's "today" row is partly a forecast until midnight. Decide whether the app uses today as-is or predicts from yesterday.
+- **Decided (D18):** the forecast API's "today" row is partly a forecast until midnight. The app uses it as-is and says so in a caption.
 - **Risk (P1-S1):** Open-Meteo counts big requests (many days × many variables) as several calls against its free limits. Guard: pause between cities, handle 429, skip cities already downloaded.
 - **Answered (P1-S1):** the deployed app reads the city list from `data/cities.csv`, which is committed. The database stays out of Git.
 - **Limitation (P1-S6):** Random Forest plateaus at ROC-AUC ≈ 0.855 whatever its settings. Further gains need a different model family (P2-S1).
@@ -201,3 +206,5 @@ weathery/
 | 2026-12-23 | P1-S4 done: `features.py` (28 predictors, `build_features`, `time_split`), `02_eda.ipynb` (leakage checks, balance, city × month heatmap, correlations, duplicates, season check); `rain_sum` dropped; D4 chosen | Clean, leak-free feature table |
 | 2026-12-23 | P1-S5 done: rule / Logistic Regression / Random Forest compared in `03_model.ipynb`; D6 chosen | Know the score to beat |
 | 2026-12-23 | P1-S6 done: tuned RF saved (`model.pkl` 12.3 MB, `metrics.json`); tuning plateaued (fair checks + wider search in notebook); calibration checked; D16, D17 added; scikit-learn pinned | Best model for the app, with honest probabilities |
+| 2026-12-23 | P1-S7 done: Forecast page (`src/app.py`) with theme from the design tokens, rain-gauge SVG, verdicts, today's numbers, "How sure is this?" from `metrics.json`, empty/loading/error/missing-data states; D18, D19 added. **Phase 1 done** | MVP end to end |
+| 2026-12-24 | P2-S4 done (pulled forward): "tomorrow's sky" redesign. Live WebGL sky follows the % (sun → clouds → storm bodies, rain, capped lightning, real wind), 3D Three.js gauge with SVG fallback, Archivo, sky + ground layout; impeccable finish review applied (storm clouds, sun, label width, phone timing, wraps); text turns white at 58% where the sky is measured mid-grey; `PRODUCT.md` added; D20–D22; Streamlit pinned | Miguel asked for a more eye-catching app |

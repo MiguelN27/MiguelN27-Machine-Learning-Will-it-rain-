@@ -1,5 +1,5 @@
 # What the live app needs. Streamlit Community Cloud installs exactly this list.
-streamlit>=1.40
+streamlit>=1.69,<1.70  # pinned: the page styles hook into Streamlit's own class names (PLAN D22)
 pandas>=2.2
 numpy>=1.26
 requests>=2.31

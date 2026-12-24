@@ -13,3 +13,7 @@ data/*.db
 # Tools and OS
 .learn
 .DS_Store
+
+# Design-skill working files (screenshots, reports)
+.taste-skill/
+.impeccable/review/

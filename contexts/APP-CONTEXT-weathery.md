@@ -36,7 +36,7 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 | Source (training) | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), no key |
 | Source (live app) | Open-Meteo Forecast API, no key |
 | Coverage | 18 cities in 4 climate zones, 2015–2024, daily → 65,736 labelled rows |
-| Predictors | ~28 (20 API daily variables incl. humidity, pressure and cloud cover + city, climate zone, season, month + lag features) |
+| Predictors | 28 (17 API daily variables incl. humidity, pressure and cloud cover + lag and change features + city, climate zone, season, month, weather code) |
 | Label | `rain_tomorrow`: 1 if next day's precipitation ≥ 1 mm |
 | Storage | SQLite: `cities` + `daily_weather` |
 | License | Free for non-commercial use; credit "Weather data by Open-Meteo.com" in the app footer |
@@ -61,4 +61,4 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 - Errors say what broke and what to do: "Can't reach the weather service right now. Try again in a minute."
 
 ## Status
-- Phase 0 done (setup + API checked by hand). Next: Phase 1, collecting the data. Solo project. Brief: 4Geeks ML final project.
+- Phase 1 done: the MVP runs locally (`streamlit run src/app.py`). The Forecast page has been redesigned as "tomorrow's sky" (P2-S4, pulled forward). Next: the rest of Phase 2 (improve), then Phase 3 (deploy + presentation). Solo project. Brief: 4Geeks ML final project.

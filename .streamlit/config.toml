@@ -1,0 +1,24 @@
+# Weathery theme: "tomorrow's sky" (contexts/DESIGN-weathery.md).
+# The sky itself is drawn by src/web/sky.js; these colours are the solid ground band and the
+# Streamlit widgets (picker, expander, numbers). Streamlit reads this file when the app starts
+# from the project folder (locally: `streamlit run src/app.py`; Streamlit Community Cloud too).
+
+[theme]
+base = "dark"
+primaryColor = "#F5C518"              # Oilskin yellow: button, focus, selection
+backgroundColor = "#13222D"           # Ground
+secondaryBackgroundColor = "#1D3140"  # Ground raised: inputs, expander, numbers
+textColor = "#EEF3F6"                 # Ground text
+linkColor = "#F5C518"
+borderColor = "#26404F"
+font = "Archivo:https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap, sans-serif"
+headingFontWeights = [800, 700, 700]
+metricValueFontWeight = 700
+baseRadius = "4px"
+buttonRadius = "4px"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
