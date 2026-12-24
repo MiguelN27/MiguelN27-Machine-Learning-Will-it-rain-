@@ -1,0 +1,97 @@
+{
+  "model": "Random Forest (tuned)",
+  "trained_on": "2026-12-23",
+  "scikit_learn": "1.10.0",
+  "train": {
+    "period": "2015–2022",
+    "days": 52560
+  },
+  "test": {
+    "period": "2023–2024",
+    "days": 13140,
+    "rainy_share": 0.3378995433789954
+  },
+  "best_params": {
+    "max_depth": 14,
+    "max_features": 0.3,
+    "max_samples": 0.5736932106048628,
+    "min_samples_leaf": 11,
+    "n_estimators": 271
+  },
+  "test_scores": {
+    "ROC-AUC": 0.854,
+    "F1": 0.658,
+    "precision": 0.713,
+    "recall": 0.611
+  },
+  "rule_scores": {
+    "ROC-AUC": 0.716,
+    "F1": 0.624,
+    "precision": 0.624,
+    "recall": 0.624
+  },
+  "rule_accuracy": 0.746,
+  "brier_score": 0.145,
+  "verdict_bands": [
+    {
+      "band": "Probably dry (< 40%)",
+      "days": 8178,
+      "share_of_days": 0.622,
+      "actually_rained": 0.152
+    },
+    {
+      "band": "Might rain (40–69%)",
+      "days": 3183,
+      "share_of_days": 0.242,
+      "actually_rained": 0.537
+    },
+    {
+      "band": "Rain likely (≥ 70%)",
+      "days": 1779,
+      "share_of_days": 0.135,
+      "actually_rained": 0.839
+    }
+  ],
+  "top_features": [
+    {
+      "feature": "cloud_cover_mean",
+      "auc_drop": 0.0235
+    },
+    {
+      "feature": "precipitation_sum",
+      "auc_drop": 0.0116
+    },
+    {
+      "feature": "pressure_msl_mean",
+      "auc_drop": 0.0067
+    },
+    {
+      "feature": "precipitation_hours",
+      "auc_drop": 0.0055
+    },
+    {
+      "feature": "wind_dir_cos",
+      "auc_drop": 0.0054
+    },
+    {
+      "feature": "rain_3day_total",
+      "auc_drop": 0.005
+    },
+    {
+      "feature": "pressure_change",
+      "auc_drop": 0.005
+    },
+    {
+      "feature": "relative_humidity_2m_mean",
+      "auc_drop": 0.0047
+    },
+    {
+      "feature": "city",
+      "auc_drop": 0.0046
+    },
+    {
+      "feature": "dew_point_2m_mean",
+      "auc_drop": 0.0038
+    }
+  ]
+}

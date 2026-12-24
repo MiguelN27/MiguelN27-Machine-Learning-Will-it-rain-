@@ -19,7 +19,7 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 | Recruiter | Proof I can ship ML end to end | Link, README, clean repo |
 
 ## What it does (MVP)
-1. You pick a city from a list of 20.
+1. You pick a city from a list of 18.
 2. Weathery fetches that city's weather for today and the last 3 days (Open-Meteo, live).
 3. The model returns the chance of rain tomorrow.
 4. You see a verdict ("Likely rain. Take an umbrella."), the %, and today's key numbers.
@@ -27,7 +27,7 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 
 ## What it does NOT do
 - Hourly forecasts, rain amount in mm, more than 1 day ahead.
-- Any city in the world (only the 20 trained cities in MVP).
+- Any city in the world (only the 18 trained cities in MVP).
 - Replace a real forecast service. It's a learning project; say so in the app.
 
 ## Data
@@ -35,7 +35,7 @@ Weathery tells you if it will rain tomorrow in your city, as a simple yes/no wit
 |---|---|
 | Source (training) | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), no key |
 | Source (live app) | Open-Meteo Forecast API, no key |
-| Coverage | 20 cities, 2015–2024, daily → ~73,000 rows |
+| Coverage | 18 cities in 4 climate zones, 2015–2024, daily → 65,736 labelled rows |
 | Predictors | ~28 (20 API daily variables incl. humidity, pressure and cloud cover + city, climate zone, season, month + lag features) |
 | Label | `rain_tomorrow`: 1 if next day's precipitation ≥ 1 mm |
 | Storage | SQLite: `cities` + `daily_weather` |

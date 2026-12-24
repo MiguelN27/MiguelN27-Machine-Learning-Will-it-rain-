@@ -5,7 +5,7 @@ Pick a city and Weathery tells you the chance that it rains tomorrow. The predic
 > **Status:** in progress (4Geeks Academy ML final project). Live app and full write-up coming soon.
 
 ## How it works (short version)
-1. Daily weather for 20 cities (2015–2024) is downloaded from the Open-Meteo API.
+1. Daily weather for 18 cities (2015–2024) is downloaded from the Open-Meteo API.
 2. The data goes into a SQLite database.
 3. Notebooks explore the data and train a classifier: "rain tomorrow" means ≥ 1 mm of precipitation.
 4. A Streamlit app fetches today's weather for your city and shows tomorrow's chance of rain.

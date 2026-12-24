@@ -1,0 +1,19 @@
+city_id,name,country,latitude,longitude,climate_zone
+1,Singapore,Singapore,1.29,103.85,Tropical
+2,Mumbai,India,19.08,72.88,Tropical
+3,Miami,United States,25.76,-80.19,Tropical
+4,Lagos,Nigeria,6.52,3.38,Tropical
+5,Cairo,Egypt,30.04,31.24,Dry
+6,Phoenix,United States,33.45,-112.07,Dry
+7,Madrid,Spain,40.42,-3.70,Dry
+8,Lisbon,Portugal,38.72,-9.14,Temperate
+9,London,United Kingdom,51.51,-0.13,Temperate
+10,Seattle,United States,47.61,-122.33,Temperate
+11,Tokyo,Japan,35.68,139.69,Temperate
+12,Sydney,Australia,-33.87,151.21,Temperate
+13,Buenos Aires,Argentina,-34.60,-58.38,Temperate
+14,Bogotá,Colombia,4.71,-74.07,Temperate
+15,Cape Town,South Africa,-33.92,18.42,Temperate
+16,Chicago,United States,41.88,-87.63,Continental
+17,Moscow,Russia,55.76,37.62,Continental
+18,Beijing,China,39.90,116.40,Continental

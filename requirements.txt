@@ -3,5 +3,5 @@ streamlit>=1.40
 pandas>=2.2
 numpy>=1.26
 requests>=2.31
-scikit-learn>=1.5
+scikit-learn==1.10.0  # pinned: model.pkl only loads reliably with the version that saved it
 joblib>=1.4

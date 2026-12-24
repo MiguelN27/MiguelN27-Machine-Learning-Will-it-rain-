@@ -80,12 +80,12 @@
 **How it works page**
 ```
 1. The question        one paragraph, plain words
-2. The data            20 cities map/list · 10 years · ~73k days
+2. The data            18 cities map/list · 10 years · ~65.7k days
 3. What we found       2–3 EDA charts max (rain % by month, by city;
                        top correlations)
 4. The model           baseline vs final model (F1, ROC-AUC) as a
                        short table + confusion matrix
-5. Limits + next steps modelled data, 20 cities only, 1 day ahead
+5. Limits + next steps modelled data, 18 cities only, 1 day ahead
 ```
 
 ## 5. Streamlit building blocks

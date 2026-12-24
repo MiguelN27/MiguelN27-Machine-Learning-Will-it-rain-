@@ -1,6 +1,6 @@
 # PLAN — Weathery (Will it rain tomorrow?)
 
-> **Status:** Phase 1 · Next step: P1-S1 · **Updated:** 2026-12-23 · **In progress**
+> **Status:** Phase 1 · Checkpoint 2 done (P1-S4 to S6), waiting for Miguel's review · Next step: P1-S7 (app) · **Updated:** 2026-12-23 · **In progress**
 > **Context files:** `contexts/APP-CONTEXT-weathery.md` · `contexts/DESIGN-weathery.md` · `contexts/WEATHERY-WEB-FUNDAMENTALS.md`
 > **Repo:** https://github.com/MiguelN27/MiguelN27-Machine-Learning-Will-it-rain- · **Live:** _tbd_
 
@@ -27,7 +27,7 @@
 | R10 | Solo project (brief says teams of 2–3) | Mine | Yes |
 
 ## 3. Scope
-- **MVP:** 20 cities × 10 years of daily data → SQLite → tuned classifier → Streamlit app that fetches today's weather for a city and predicts tomorrow.
+- **MVP:** 18 cities × 10 years of daily data → SQLite → tuned classifier → Streamlit app that fetches today's weather for a city and predicts tomorrow.
 - **Later:** gradient boosting (XGBoost/LightGBM), "why" chart (top features), map view, any-city search by name.
 - **Out of scope:** hourly forecasts, rain amount (mm), forecasting more than 1 day ahead, React frontend.
 
@@ -57,12 +57,15 @@ weathery/
 ├── CLAUDE.md
 ├── README.md
 ├── data/
+│   ├── cities.csv      # the 18 cities (name, country, lat, lon, climate zone)
 │   ├── raw/            # one CSV per city, straight from the API
 │   └── weather.db      # SQLite database
 ├── src/
+│   ├── config.py       # shared paths, API addresses, the 20 daily variables
 │   ├── fetch_data.py   # API → CSV
 │   ├── load_db.py      # CSV → SQLite (INSERT)
 │   ├── features.py     # ONE place that builds features (used by notebook AND app)
+│   ├── viz.py          # chart style for the notebooks
 │   ├── app.py          # Streamlit page 1: Forecast
 │   └── pages/how_it_works.py  # Streamlit page 2: data + model story
 ├── notebooks/
@@ -70,7 +73,9 @@ weathery/
 │   ├── 01_stats.ipynb
 │   ├── 02_eda.ipynb
 │   └── 03_model.ipynb
-├── models/model.pkl
+├── models/
+│   ├── model.pkl       # the whole pipeline (scaler + encoder + tuned forest), 12.3 MB
+│   └── metrics.json    # test scores for the app's "How sure is this?"
 ├── requirements.txt            # what the app needs (the cloud host installs this)
 └── requirements-dev.txt        # + notebook and chart tools (local only)
 ```
@@ -82,7 +87,7 @@ weathery/
 | daily_weather | city_id, date, 20 Open-Meteo daily vars, + derived: month, season, lags, `rain_tomorrow` (label) | FK city_id → cities |
 
 **Label:** `rain_tomorrow` = 1 if next day's `precipitation_sum` ≥ 1 mm, else 0.
-**Predictors (~28):** 20 API daily vars + city, climate_zone, season, month, weather_code (categoricals) + yesterday's precipitation, 3-day rain total, temp change vs yesterday, pressure change vs yesterday.
+**Predictors (28, built in `src/features.py`):** 23 numeric = 17 API daily vars as they are (all except weather_code, wind direction and rain_sum) + yesterday's precipitation, 3-day rain total, temp change vs yesterday, pressure change vs yesterday, wind direction as sine + cosine · 5 categorical = city, climate_zone, season (hemisphere-aware), month, weather_code. `rain_sum` is left out (a copy of precipitation_sum, r = 0.997).
 **The 20 daily variables** (confirmed in P0-S2, same names and units in the archive and forecast APIs):
 `weather_code, temperature_2m_max, temperature_2m_min, temperature_2m_mean, apparent_temperature_mean, daylight_duration, sunshine_duration, precipitation_sum, rain_sum, snowfall_sum, precipitation_hours, wind_speed_10m_max, wind_gusts_10m_max, wind_direction_10m_dominant, shortwave_radiation_sum, et0_fao_evapotranspiration, relative_humidity_2m_mean, dew_point_2m_mean, pressure_msl_mean, cloud_cover_mean`
 **Request settings:** `timezone=auto` (city's local days), default units (°C, km/h, mm; durations in seconds, snowfall in cm).
@@ -92,10 +97,10 @@ weathery/
 |---|---|---|---|---|---|
 | D1 | Problem | Rain tomorrow / Crash injuries / NYC 311 | Rain tomorrow | Clean free API, instantly relatable | 2026-12-20 |
 | D2 | Team | Team / Solo | Solo | Miguel's choice | 2026-12-20 |
-| D3 | Database | SQLite / PostgreSQL | SQLite (proposed) | No server, file in repo, same SQL | 2026-12-20 |
-| D4 | Train/test split | Random / By time | By time (proposed): train 2015–2022, test 2023–2024 | Random split leaks the future into training | 2026-12-20 |
+| D3 | Database | SQLite / PostgreSQL | SQLite | No server, file in repo, same SQL | 2026-12-20 |
+| D4 | Train/test split | Random / By time | By time: train 2015–2022, test 2023–2024 | Random split leaks the future into training | 2026-12-20 |
 | D5 | App + hosting | Streamlit+Community Cloud / Flask+Render / FastAPI+React | Streamlit + Community Cloud (proposed) | Fastest solo path; React adds no ML value | 2026-12-20 |
-| D6 | Main metric | Accuracy / F1 + ROC-AUC | F1 + ROC-AUC (proposed) | Rainy days are the minority; accuracy flatters | 2026-12-20 |
+| D6 | Main metric | Accuracy / F1 + ROC-AUC | F1 + ROC-AUC | Rainy days are the minority; accuracy flatters | 2026-12-20 |
 | D7 | App name | — | Weathery | Miguel's choice | 2026-12-20 |
 | D8 | Context files | One big plan / Separate files | Separate files in `contexts/` | Load only what each session needs | 2026-12-20 |
 | D9 | App pages | 1 page / 2 pages | 2 pages: Forecast + How it works (proposed) | Page 2 doubles as the demo for the presentation | 2026-12-20 |
@@ -103,6 +108,10 @@ weathery/
 | D11 | Daily variables | Original 18 / 20 picked / all 26 | 20 picked (list in §4) | Adds humidity, dew point, pressure, cloud cover (strongest rain signals); drops near-duplicates | 2026-12-23 |
 | D12 | Timezone | UTC / city local | `timezone=auto`, dates stored as local dates per city | "Tomorrow" must mean tomorrow in that city | 2026-12-23 |
 | D13 | Requirements | One file / app + dev files | `requirements.txt` (app) + `requirements-dev.txt` (notebooks) | Cloud host installs only what the app needs | 2026-12-23 |
+| D14 | Number of cities | 20 (2 days of downloads) / 18 (one run) | 18 cities, 65,736 labelled rows | Open-Meteo's free tier allows 10,000 calls a day; one city × 10 years × 20 variables ≈ 522 calls | 2026-12-23 |
+| D15 | Climate zones | Köppen subtypes / 4 main groups | 4 groups: Tropical, Dry, Temperate, Continental (Köppen A, B, C, D) | Enough cities per group to learn from; Madrid counts as Dry (Köppen BSk, semi-arid) | 2026-12-23 |
+| D16 | Final model | Untuned RF (0.855, 27.7 MB) / tuned RF (0.854, 12.3 MB) / re-tune | Tuned Random Forest: 271 trees, depth 14, 30% of predictors per split, 57% of days per tree, ≥ 11 days per leaf. Test (2023–2024): ROC-AUC 0.854, F1 0.658, precision 0.713, recall 0.611 (rule: 0.716 / 0.624) | Forest has plateaued (every setting 0.853–0.856); same score within the test score's wobble, under half the size. Miguel's choice | 2026-12-23 |
+| D17 | Honest probabilities | class_weight="balanced" / none + check calibration | No class weights; calibration checked (≤ 3 points off; ≥ 70% days rained 84%). scikit-learn pinned to 1.10.0 in `requirements.txt` | The app shows the % itself, so it must mean what it says; a saved model must load with the version that saved it | 2026-12-23 |
 
 ## 6. Action Plan
 
@@ -119,34 +128,34 @@ weathery/
   - **Review checklist:** Timezone set · units understood (mm, km/h, seconds) · you can read the raw JSON shape.
 
 ### Phase 1 — MVP
-- [ ] **P1-S1 · Collect 10 years × 20 cities** · ~1–2 h
+- [x] **P1-S1 · Collect 10 years × 18 cities** · ~1–2 h
   - **Goal:** All raw data saved as CSV.
-  - **Done when:** `data/raw/` has 20 CSVs; total ≈ 73,000 rows; script can be re-run safely.
+  - **Done when:** `data/raw/` has 18 CSVs; total 65,754 rows; script can be re-run safely. → `src/fetch_data.py`, city list in `data/cities.csv`
   - **Claude Code brief:** "Write `fetch_data.py`: loop over a city list (name, country, lat, lon, climate zone), call the archive API for 2015–2024, save one CSV per city. Pause between calls and skip cities already downloaded."
-  - **Review checklist:** Pauses between calls · no hard-coded single city · row count per city ≈ 3,650.
-- [ ] **P1-S2 · Load into SQLite + label** · ~1–2 h
+  - **Review checklist:** Pauses between calls · no hard-coded single city · row count per city = 3,653.
+- [x] **P1-S2 · Load into SQLite + label** · ~1–2 h
   - **Goal:** Data lives in a database with two related tables.
-  - **Done when:** `weather.db` has `cities` and `daily_weather`; 3 queries run from Python: a SELECT, a JOIN (rainy-day % per climate zone), an INSERT.
+  - **Done when:** `weather.db` has `cities` and `daily_weather`; 3 queries run from Python: a SELECT, a JOIN (rainy-day % per climate zone), an INSERT. → `src/load_db.py`: 65,736 labelled rows
   - **Claude Code brief:** "Write `load_db.py`: create both tables from the data model, INSERT the CSVs, add `rain_tomorrow` per city by looking at the next day. Then show me 3 example queries."
   - **Review checklist:** Label is computed **per city** (not across city borders) · last day of each city dropped (no tomorrow) · foreign key used.
-- [ ] **P1-S3 · Descriptive statistics** · ~1–2 h
+- [x] **P1-S3 · Descriptive statistics** · ~1–2 h
   - **Goal:** Know every predictor's mean, spread and shape.
-  - **Done when:** `01_stats.ipynb` has a stats table, a histogram per numeric variable, a one-line guess of each distribution, and 1 hypothesis test (e.g. "humidity differs before rainy days").
+  - **Done when:** `01_stats.ipynb` has a stats table, a histogram per numeric variable, a one-line guess of each distribution, and 1 hypothesis test (e.g. "humidity differs before rainy days"). → `notebooks/01_stats.ipynb` (2 tests: Mann–Whitney U on humidity, chi-square on climate zone)
   - **Claude Code brief:** "Help me build a descriptive stats notebook reading from SQLite. One section per variable group. Explain how to read each test result."
   - **Review checklist:** Data read via SQL, not CSV · p-value explained in words.
-- [ ] **P1-S4 · EDA + features + time split** · ~2 h
+- [x] **P1-S4 · EDA + features + time split** · ~2 h
   - **Goal:** A clean feature table with no leaks.
-  - **Done when:** `features.py` builds all ~28 predictors; `02_eda.ipynb` shows correlations, class balance, rain % by city/month; train = 2015–2022, test = 2023–2024.
+  - **Done when:** `features.py` builds all ~28 predictors; `02_eda.ipynb` shows correlations, class balance, rain % by city/month; train = 2015–2022, test = 2023–2024. → `src/features.py` (28 predictors, 65,700 rows), `notebooks/02_eda.ipynb` (4 leakage checks ✓)
   - **Claude Code brief:** "Put all feature logic in `features.py` (season, month, lags, 3-day rain, pressure change, wind direction as sin/cos, weather_code as a category). Use it in the EDA notebook. Split by date, not randomly."
   - **Review checklist:** No feature uses tomorrow's data · same function will work for the app · class balance printed.
-- [ ] **P1-S5 · Baselines** · ~1–2 h
+- [x] **P1-S5 · Baselines** · ~1–2 h
   - **Goal:** Know the score to beat.
-  - **Done when:** Table with F1 + ROC-AUC for: "rain tomorrow = rain today" rule, Logistic Regression, Random Forest.
+  - **Done when:** Table with F1 + ROC-AUC for: "rain tomorrow = rain today" rule, Logistic Regression, Random Forest. → `notebooks/03_model.ipynb`: ROC-AUC 0.716 / 0.840 / 0.855
   - **Claude Code brief:** "In `03_model.ipynb`, train these 3 on the train set, score on test, show a comparison table and confusion matrices."
   - **Review checklist:** Categoricals encoded inside a pipeline · test set never used for fitting.
-- [ ] **P1-S6 · Tune + save model** · ~1–2 h
+- [x] **P1-S6 · Tune + save model** · ~1–2 h
   - **Goal:** Best version of the best model, saved.
-  - **Done when:** RandomizedSearchCV (with TimeSeriesSplit) beats untuned score; `models/model.pkl` saved with its pipeline.
+  - **Done when:** RandomizedSearchCV (with TimeSeriesSplit) beats untuned score; `models/model.pkl` saved with its pipeline. → Tuned 0.854 vs untuned 0.855: the forest has plateaued, so tuning didn't beat the defaults. The tuned model was kept for its size (D16); `model.pkl` 12.3 MB + `metrics.json` saved
   - **Claude Code brief:** "Tune the best model with a time-aware CV. Save the full pipeline (encoding + model) to one file."
   - **Review checklist:** Search space is small enough to run in minutes · final score still measured on 2023–2024.
 - [ ] **P1-S7 · Streamlit app (local)** · ~2 h
@@ -171,12 +180,13 @@ weathery/
 ## 7. Risks & Open Questions
 - **Risk:** Data leakage (using tomorrow's info). Guard: label per city, date-based split, review checklist in P1-S4.
 - **Risk:** App features ≠ training features (train/serve skew). Guard: one `features.py` used by both.
-- **Risk:** Open-Meteo data is modelled (ERA5 reanalysis), not station readings. Mention it as a limitation.
+- **Risk:** Open-Meteo data is modelled (ERA5 reanalysis), not station readings. Mention it as a limitation. Seen in P1-S3: Singapore has rain ≥ 1 mm on 80% of days, probably too many (these models over-produce light tropical rain).
 - **Risk:** The live app's numbers come from the forecast API, which uses a different grid point and weather model than the archive (Lisbon: 38.75, -9.18 vs 38.70, -9.20). Expect small differences; mention as a limitation.
 - **Risk (P1-S7):** The forecast API's "today" row is partly a forecast until midnight. Decide whether the app uses today as-is or predicts from yesterday.
 - **Risk (P1-S1):** Open-Meteo counts big requests (many days × many variables) as several calls against its free limits. Guard: pause between cities, handle 429, skip cities already downloaded.
-- **Open question (P1-S7):** `data/*.db` is not committed, but the deployed app needs the city list. Options: a small committed cities file, or commit the database.
-- **Open question:** Which 20 cities? Proposed: a mix of climates (rainy, dry, tropical, temperate), including cities you care about.
+- **Answered (P1-S1):** the deployed app reads the city list from `data/cities.csv`, which is committed. The database stays out of Git.
+- **Limitation (P1-S6):** Random Forest plateaus at ROC-AUC ≈ 0.855 whatever its settings. Further gains need a different model family (P2-S1).
+- **Cities (decided, D14/D15):** 18 cities in `data/cities.csv`, 4 climate zones: Tropical (Singapore, Mumbai, Miami, Lagos) · Dry (Cairo, Phoenix, Madrid) · Temperate (Lisbon, London, Seattle, Tokyo, Sydney, Buenos Aires, Bogotá, Cape Town) · Continental (Chicago, Moscow, Beijing).
 
 ## 8. Changelog
 | Date | Change | Why |
@@ -185,3 +195,9 @@ weathery/
 | 2026-12-20 | Named Weathery; split context into 4 files; 2-page app | Miguel's request |
 | 2026-12-23 | P0-S1 done: CLAUDE.md, README stub, folders, `.venv` (Python 3.12), split requirements, template leftovers removed; fixed WEATHERY-WEB-FUNDAMENTALS file name | Finish setup |
 | 2026-12-23 | P0-S2 done: API checked by hand; 18 → 20 daily variables (D11); D10, D12, D13 added; new risks from the API check | Archive API now offers humidity, pressure, cloud cover |
+| 2026-12-23 | P1-S1 done: `fetch_data.py` downloaded 18 cities × 3,653 days (65,754 rows, 0 missing); 20 → 18 cities (D14), 4 climate zones (D15); `config.py` holds shared settings | Free API limit of 10,000 calls a day |
+| 2026-12-23 | P1-S2 done: `load_db.py` builds `weather.db` (2 tables, foreign key, INSERT + SELECT + JOIN), label per city, 65,736 rows; D3 SQLite chosen | Brief requires a database |
+| 2026-12-23 | P1-S3 done: `01_stats.ipynb` (stats + histograms per variable, 2 hypothesis tests); `viz.py` chart style; Singapore caveat added to risks | Know the data before modelling |
+| 2026-12-23 | P1-S4 done: `features.py` (28 predictors, `build_features`, `time_split`), `02_eda.ipynb` (leakage checks, balance, city × month heatmap, correlations, duplicates, season check); `rain_sum` dropped; D4 chosen | Clean, leak-free feature table |
+| 2026-12-23 | P1-S5 done: rule / Logistic Regression / Random Forest compared in `03_model.ipynb`; D6 chosen | Know the score to beat |
+| 2026-12-23 | P1-S6 done: tuned RF saved (`model.pkl` 12.3 MB, `metrics.json`); tuning plateaued (fair checks + wider search in notebook); calibration checked; D16, D17 added; scikit-learn pinned | Best model for the app, with honest probabilities |
