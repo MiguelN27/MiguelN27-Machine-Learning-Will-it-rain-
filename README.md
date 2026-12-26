@@ -2,7 +2,7 @@
 
 Pick a city and Weathery tells you the chance that it rains tomorrow. The prediction comes from a machine learning model trained on 10 years of daily weather history.
 
-> **Live app:** https://weathery-miguel.streamlit.app
+> **Live app:** https://weathery-machine-learning.streamlit.app
 
 ## How it works (short version)
 1. Daily weather for 18 cities (2015–2024) is downloaded from the Open-Meteo API.
